@@ -3,7 +3,7 @@ plugins {
 }
 
 checkstyle {
-    toolVersion = "14.3.0"
+    toolVersion = "14.4.0"
     configProperties = [
         javaVersion: java.toolchain.languageVersion.get().asInt(),
         typeParameterNameFormat: "^[A-Z0-9_]+\$",
@@ -29,12 +29,15 @@ checkstyle {
                 <module name="AnnotationUseStyle"/>
                 <module name="ArrayTypeStyle"/>
                 <module name="AtclauseOrder"/>
-                <module name="AvoidEscapedUnicodeCharacters"/>
+                <module name="AvoidEscapedUnicodeCharacters">
+                    <property name="allowNonPrintableEscapes" value="true"/>
+                </module>
                 <module name="AvoidModuleImport"/>
                 <module name="AvoidNoArgumentSuperConstructorCall"/>
                 <module name="AvoidStarImport">
                     <property name="allowStaticMemberImports" value="true"/>
                 </module>
+                <module name="ClassHeaderWrapOpenjdk"/>
                 <module name="ClassTypeParameterName">
                     <property name="format" value="\${typeParameterNameFormat}"/>
                 </module>
@@ -85,7 +88,6 @@ checkstyle {
                 <module name="InappropriateJavadocBlockTagsOnPackage"/>
                 <module name="InappropriateJavadocBlockTagsOnType"/>
                 <module name="InnerTypeLast"/>
-                <module name="InterfaceIsType"/>
                 <module name="InterfaceTypeParameterName">
                     <property name="format" value="\${typeParameterNameFormat}"/>
                 </module>
@@ -124,6 +126,7 @@ checkstyle {
                 <module name="MutableException"/>
                 <module name="NeedBraces"/>
                 <module name="NoArrayTrailingComma"/>
+                <module name="NoCauseGetMessageInExceptionConstructor"/>
                 <module name="NoClone"/>
                 <module name="NoCodeInFile"/>
                 <module name="NoEnumTrailingComma"/>
@@ -137,6 +140,7 @@ checkstyle {
                     <property name="treatTryResourcesAsStatement" value="true"/>
                 </module>
                 <module name="OneTopLevelClass"/>
+                <module name="OpenjdkMethodParameterAlignment"/>
                 <module name="OperatorWrap"/>
                 <module name="OuterTypeFilename"/>
                 <module name="PackageName">
