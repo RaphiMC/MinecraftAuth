@@ -38,7 +38,7 @@ public class Holder<T extends Expirable> {
     private final IoSupplier<T> supplier;
     private final Object lock;
 
-    private T value;
+    private volatile T value;
 
     public Holder(final IoSupplier<T> supplier) {
         this(supplier, new Object());
@@ -86,8 +86,10 @@ public class Holder<T extends Expirable> {
      * @return The up-to-date value.
      */
     public T getUpToDate() throws IOException {
-        this.refreshIfExpired();
-        return this.value;
+        synchronized (this.lock) {
+            this.refreshIfExpired();
+            return this.value;
+        }
     }
 
     /**
@@ -119,8 +121,21 @@ public class Holder<T extends Expirable> {
      * @return True if a refresh was performed, false otherwise.
      */
     public boolean refreshIfExpired() throws IOException {
+        return this.refreshIfExpiringWithin(0L);
+    }
+
+    public boolean isExpiringWithin(final long leadTimeMs) {
+        final T current = this.value;
+        if (current == null) {
+            return true;
+        }
+        final long expireTimeMs = current.getExpireTimeMs();
+        return expireTimeMs != Long.MAX_VALUE && expireTimeMs - System.currentTimeMillis() <= leadTimeMs;
+    }
+
+    public boolean refreshIfExpiringWithin(final long leadTimeMs) throws IOException {
         synchronized (this.lock) {
-            if (this.isExpired()) {
+            if (this.isExpiringWithin(leadTimeMs)) {
                 this.refresh();
                 return true;
             }

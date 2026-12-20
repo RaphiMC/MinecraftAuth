@@ -167,16 +167,15 @@ public final class PreemptiveTokenRefresher implements AutoCloseable {
     }
 
     private boolean processAccount(final TrackedAccount account) {
-        final long nowMs = System.currentTimeMillis();
         final long startedAtNs = System.nanoTime();
         try {
             boolean refreshed = false;
             if (account.platform == AccountPlatform.JAVA) {
-                refreshed |= this.refreshHolderIfNearExpiry(account.javaAuthManager.getMsaToken(), nowMs);
-                refreshed |= this.refreshHolderIfNearExpiry(account.javaAuthManager.getMinecraftToken(), nowMs);
+                refreshed |= this.refreshHolderIfNearExpiry(account.javaAuthManager.getMsaToken());
+                refreshed |= this.refreshHolderIfNearExpiry(account.javaAuthManager.getMinecraftToken());
             } else {
-                refreshed |= this.refreshHolderIfNearExpiry(account.bedrockAuthManager.getMsaToken(), nowMs);
-                refreshed |= this.refreshHolderIfNearExpiry(account.bedrockAuthManager.getMinecraftCertificateChain(), nowMs);
+                refreshed |= this.refreshHolderIfNearExpiry(account.bedrockAuthManager.getMsaToken());
+                refreshed |= this.refreshHolderIfNearExpiry(account.bedrockAuthManager.getMinecraftCertificateChain());
             }
             if (refreshed) {
                 this.successCount.incrementAndGet();
@@ -192,16 +191,8 @@ public final class PreemptiveTokenRefresher implements AutoCloseable {
         }
     }
 
-    private boolean refreshHolderIfNearExpiry(final Holder<? extends Expirable> holder, final long nowMs) throws Exception {
-        if (!holder.hasValue()) {
-            return false;
-        }
-        final long expireTimeMs = holder.getCached().getExpireTimeMs();
-        if (expireTimeMs != Long.MAX_VALUE && expireTimeMs - nowMs <= this.refreshLeadTimeMs) {
-            holder.refresh();
-            return true;
-        }
-        return false;
+    private boolean refreshHolderIfNearExpiry(final Holder<? extends Expirable> holder) throws Exception {
+        return holder.hasValue() && holder.refreshIfExpiringWithin(this.refreshLeadTimeMs);
     }
 
     private void notifyListeners(final RefreshEvent event) {

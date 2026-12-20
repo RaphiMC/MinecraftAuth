@@ -59,15 +59,23 @@ public class DeviceCodeMsaAuthService extends MsaAuthService {
 
     public MsaToken getToken(final MsaDeviceCode deviceCode) throws IOException, InterruptedException, TimeoutException {
         final long start = System.currentTimeMillis();
+        long pollIntervalMs = deviceCode.getIntervalMs();
         while (!deviceCode.isExpired() && System.currentTimeMillis() - start <= this.timeoutMs) {
             try {
                 return this.httpClient.executeAndHandle(new MsaDeviceCodeTokenRequest(this.applicationConfig, deviceCode));
             } catch (final MsaRequestException e) {
-                if (e.getResponse().getStatusCode() == StatusCodes.BAD_REQUEST && e.getError().equals("authorization_pending")) {
-                    Thread.sleep(deviceCode.getIntervalMs());
-                } else {
-                    throw e;
+                if (e.getResponse().getStatusCode() == StatusCodes.BAD_REQUEST) {
+                    if ("authorization_pending".equals(e.getError())) {
+                        Thread.sleep(pollIntervalMs);
+                        continue;
+                    }
+                    if ("slow_down".equals(e.getError())) {
+                        pollIntervalMs += 5_000L;
+                        Thread.sleep(pollIntervalMs);
+                        continue;
+                    }
                 }
+                throw e;
             }
         }
         throw new TimeoutException("Login timed out");
