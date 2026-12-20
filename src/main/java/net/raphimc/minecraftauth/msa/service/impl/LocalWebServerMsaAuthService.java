@@ -27,6 +27,7 @@ import net.raphimc.minecraftauth.msa.model.MsaApplicationConfig;
 import net.raphimc.minecraftauth.msa.model.MsaToken;
 import net.raphimc.minecraftauth.msa.request.MsaAuthCodeTokenRequest;
 import net.raphimc.minecraftauth.msa.service.MsaAuthService;
+import net.raphimc.minecraftauth.util.scrapedtv.PkceChallenge;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -64,12 +65,31 @@ public class LocalWebServerMsaAuthService extends MsaAuthService {
         try {
             final URLWrapper redirectUrl = URLWrapper.ofURI(this.applicationConfig.getRedirectUri()).setPort(httpServer.getAddress().getPort());
             final MsaApplicationConfig applicationConfig = this.applicationConfig.withRedirectUri(redirectUrl.toString());
-            final URL authenticationUrl = URLWrapper.ofURL(applicationConfig.getEnvironment().getAuthorizeUrl()).wrapQueryParameters().addParameters(applicationConfig.getAuthCodeParameters()).addParameter("prompt", "select_account").apply().toURL();
+            final String expectedPath = redirectUrl.getPathOr("/");
+            final String state = PkceChallenge.generateState();
+            final PkceChallenge pkce = PkceChallenge.generate();
+            final URL authenticationUrl = URLWrapper.ofURL(applicationConfig.getEnvironment().getAuthorizeUrl()).wrapQueryParameters()
+                .addParameters(applicationConfig.getAuthCodeParameters())
+                .addParameter("prompt", "select_account")
+                .addParameter("state", state)
+                .addParameter("code_challenge", pkce.getCodeChallenge())
+                .addParameter("code_challenge_method", pkce.getCodeChallengeMethod())
+                .apply().toURL();
             final CompletableFuture<String> authCodeFuture = new CompletableFuture<>();
 
-            httpServer.createContext(redirectUrl.getPathOr("/"), httpExchange -> {
+            httpServer.createContext(expectedPath, httpExchange -> {
+                final String requestPath = httpExchange.getRequestURI().getPath();
+                if (!expectedPath.equals(requestPath != null && !requestPath.isEmpty() ? requestPath : "/")) {
+                    httpExchange.sendResponseHeaders(StatusCodes.NOT_FOUND, -1L);
+                    httpExchange.close();
+                    return;
+                }
                 try {
                     final URLWrapper.QueryParametersWrapper parameters = URLWrapper.of(httpExchange.getRequestURI()).wrapQueryParameters();
+                    final Optional<String> returnedState = parameters.getFirstValue("state");
+                    if (!returnedState.isPresent() || !state.equals(returnedState.get())) {
+                        throw new IllegalStateException("OAuth state mismatch");
+                    }
                     final Optional<String> error = parameters.getFirstValue("error");
                     final Optional<String> errorDescription = parameters.getFirstValue("error_description");
                     if (error.isPresent() && errorDescription.isPresent()) {
@@ -99,7 +119,7 @@ public class LocalWebServerMsaAuthService extends MsaAuthService {
 
             try {
                 final String authCode = authCodeFuture.get(this.timeoutMs, TimeUnit.MILLISECONDS);
-                return this.httpClient.executeAndHandle(new MsaAuthCodeTokenRequest(applicationConfig, authCode));
+                return this.httpClient.executeAndHandle(new MsaAuthCodeTokenRequest(applicationConfig, authCode, pkce.getCodeVerifier()));
             } catch (final TimeoutException e) {
                 throw new TimeoutException("Login timed out");
             } catch (final ExecutionException e) {

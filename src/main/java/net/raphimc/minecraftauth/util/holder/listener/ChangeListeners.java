@@ -19,34 +19,34 @@ package net.raphimc.minecraftauth.util.holder.listener;
 
 import org.jetbrains.annotations.ApiStatus;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public class ChangeListeners {
 
-    private final List<ChangeListener> changeListeners = new ArrayList<>();
+    private final List<ChangeListener> changeListeners = new CopyOnWriteArrayList<>();
 
-    public synchronized void add(final ChangeListener listener) {
+    public void add(final ChangeListener listener) {
         this.changeListeners.add(listener);
     }
 
-    public synchronized void add(final BasicChangeListener listener) {
+    public void add(final BasicChangeListener listener) {
         this.changeListeners.add(listener);
     }
 
-    public synchronized boolean remove(final ChangeListener listener) {
+    public boolean remove(final ChangeListener listener) {
         return this.changeListeners.remove(listener);
     }
 
-    public synchronized boolean remove(final BasicChangeListener listener) {
+    public boolean remove(final BasicChangeListener listener) {
         return this.changeListeners.remove(listener);
     }
 
     @ApiStatus.Internal
-    public synchronized <T> void invoke(final T oldValue, final T newValue) {
+    public <T> void invoke(final T oldValue, final T newValue) {
         if (!Objects.equals(oldValue, newValue)) {
-            for (ChangeListener listener : this.changeListeners) {
+            for (final ChangeListener listener : this.changeListeners) {
                 listener.onChange(oldValue, newValue);
             }
         }

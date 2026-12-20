@@ -32,6 +32,10 @@ import java.util.Map;
 public class MsaAuthCodeTokenRequest extends PostRequest implements MsaResponseHandler<MsaToken> {
 
     public MsaAuthCodeTokenRequest(final MsaApplicationConfig applicationConfig, final String authCode) throws MalformedURLException {
+        this(applicationConfig, authCode, null);
+    }
+
+    public MsaAuthCodeTokenRequest(final MsaApplicationConfig applicationConfig, final String authCode, final String codeVerifier) throws MalformedURLException {
         super(applicationConfig.getEnvironment().getTokenUrl());
 
         final Map<String, String> postData = new HashMap<>();
@@ -42,6 +46,9 @@ public class MsaAuthCodeTokenRequest extends PostRequest implements MsaResponseH
         }
         if (applicationConfig.getRedirectUri() != null) {
             postData.put("redirect_uri", applicationConfig.getRedirectUri());
+        }
+        if (codeVerifier != null) {
+            postData.put("code_verifier", codeVerifier);
         }
         postData.put("grant_type", "authorization_code");
         postData.put("code", authCode);
